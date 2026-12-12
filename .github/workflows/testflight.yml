@@ -92,6 +92,7 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            PRODUCT_BUNDLE_IDENTIFIER="com.tbhonest.app.$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             > archive.log 2>&1 || { grep -E "error:" archive.log | sort -u | head -80; tail -60 archive.log; exit 1; }
@@ -135,6 +136,7 @@ jobs:
           # Upload with altool, which reports Apple's exact reason when something is refused.
           mkdir -p ~/.appstoreconnect/private_keys
           cp "$RUNNER_TEMP/keys/AuthKey.p8" ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          # The App Store Connect record uses com.tbhonest.app.<Team ID> as its bundle ID.
           # 6845147401 is the app's Apple ID in App Store Connect (App Information > Apple ID).
           VER=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleShortVersionString" "$RUNNER_TEMP/TBH.xcarchive/Info.plist")
           BUILD=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleVersion" "$RUNNER_TEMP/TBH.xcarchive/Info.plist")
