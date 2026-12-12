@@ -1,0 +1,106 @@
+name: UI tests (simulator)
+
+# Opens the chat in an iPhone simulator, taps the message box and types,
+# checking the keyboard stays open and the box stays above it.
+on:
+  push:
+    branches: [parity, main]
+    paths:
+      - "TBH/Features/Chat/**"
+      - "TBH/App/**"
+      - "TBHUITests/**"
+      - ".github/workflows/ui-tests.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ui-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chat-keyboard:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick a simulator (software keyboard on)
+        id: sim
+        run: |
+          xcrun simctl list runtimes
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          best=None
+          for rt,devs in d.items():
+              if "iOS" not in rt: continue
+              for x in devs:
+                  if x["name"].startswith("iPhone") and ("SE" in x["name"] or best is None):
+                      best=(rt,x)
+          print(best[1]["udid"])
+          ')
+          xcrun simctl list devices available | grep "$UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+
+      - name: Run UI tests (iOS 18)
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project TBH.xcodeproj \
+            -scheme TBH \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee test.log | grep -E "UITEST|error:|Test Case|failed|passed|XCTAssert" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" test.log || { echo "---- tail ----"; tail -80 test.log; exit 1; }
+
+  chat-keyboard-ios15:
+    # Same test on iOS 15, like Calvin's iPhone 7. The runtime is downloaded from Apple,
+    # so it is slow (about 40 min): run it by hand from the Actions tab.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Get an iOS 15 simulator
+        id: sim
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes >/dev/null
+          xcodebuild -downloadPlatform iOS -buildVersion 15.5 || xcodebuild -downloadPlatform iOS -buildVersion 15.2 || {
+            echo "Falling back to xcodes"; which xcodes || brew install xcodes; brew install aria2 || true
+            xcodes runtimes --include-betas | grep -i "iOS 15" | head -5
+            sudo xcodes runtimes install "iOS 15.5" || sudo xcodes runtimes install "iOS 15.4"; }
+          xcrun simctl list runtimes
+          RT=$(xcrun simctl list runtimes -j | python3 -c '
+          import json,sys
+          r=[x for x in json.load(sys.stdin)["runtimes"] if x["identifier"].find("iOS-15")>=0 and x.get("isAvailable")]
+          print(r[-1]["identifier"] if r else "")')
+          if [ -z "$RT" ]; then echo "::error::No iOS 15 runtime"; exit 1; fi
+          UDID=$(xcrun simctl create "iPhone7-like" "com.apple.CoreSimulator.SimDeviceType.iPhone-8" "$RT" 2>/dev/null || xcrun simctl create "iPhone7-like" "com.apple.CoreSimulator.SimDeviceType.iPhone-SE--2nd-generation-" "$RT")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$UDID" || true
+      - name: Run UI tests (iOS 15)
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project TBH.xcodeproj \
+            -scheme TBH \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee test.log | grep -E "UITEST|error:|Test Case|failed|passed|XCTAssert" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" test.log || { echo "---- tail ----"; tail -80 test.log; exit 1; }

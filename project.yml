@@ -1,0 +1,55 @@
+# Xcode project definition. The .xcodeproj is generated from this file
+# (`xcodegen generate`), locally on a Mac or by the cloud build.
+name: TBH
+options:
+  bundleIdPrefix: com.tbhonest
+  deploymentTarget:
+    iOS: "15.0"
+  developmentLanguage: fr
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    exactVersion: 2.49.0
+targets:
+  TBH:
+    type: application
+    platform: iOS
+    sources:
+      - path: TBH
+        excludes:
+          - "Core/StoreKit/TBHPro.storekit"
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tbhonest.app
+        PRODUCT_NAME: TBH
+        INFOPLIST_FILE: TBH/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: TBH/Resources/TBH.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_BITCODE: NO
+    scheme:
+      storeKitConfiguration: TBH/Core/StoreKit/TBHPro.storekit
+      testTargets:
+        - TBHUITests
+  TBHUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: TBHUITests
+    dependencies:
+      - target: TBH
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tbhonest.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"

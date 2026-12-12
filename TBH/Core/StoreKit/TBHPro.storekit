@@ -1,0 +1,138 @@
+{
+  "identifier" : "E2B3C588",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_storeKitErrors" : [
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Load Products"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Purchase"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Verification"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Store Sync"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Subscription Status"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "App Transaction"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Manage Subscriptions Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Refund Request Sheet"
+      },
+      {
+        "current" : null,
+        "enabled" : false,
+        "name" : "Offer Code Redeem Sheet"
+      }
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21474836",
+      "localizations" : [
+        {
+          "description" : "TBH Pro Subscriptions",
+          "displayName" : "TBH Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "name" : "TBH Pro Group",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "10001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlock unlimited hints and conversations",
+              "displayName" : "TBH Pro Weekly",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "Débloque indices et conversations illimités",
+              "displayName" : "TBH Pro Hebdomadaire",
+              "locale" : "fr_FR"
+            }
+          ],
+          "productID" : "tbh_pro_week",
+          "recurringSubscriptionPeriod" : "P1W",
+          "referenceName" : "TBH Pro Weekly",
+          "subscriptionGroupID" : "21474836",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "14.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "10002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Unlock unlimited hints and conversations",
+              "displayName" : "TBH Pro Monthly",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "Débloque indices et conversations illimités",
+              "displayName" : "TBH Pro Mensuel",
+              "locale" : "fr_FR"
+            }
+          ],
+          "productID" : "tbh_pro_month",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "TBH Pro Monthly",
+          "subscriptionGroupID" : "21474836",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
