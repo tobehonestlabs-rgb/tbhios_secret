@@ -136,10 +136,12 @@ struct ReadMessageScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 70, maxHeight: 220)
                         .textSelection(.enabled)
                 }
-                WhoSentThisPill {
-                    if profile.isPremium { showInsights = true } else { showPlus = true }
+                if profile.isPremium || AppFeatures.proEnabled {
+                    WhoSentThisPill {
+                        if profile.isPremium { showInsights = true } else { showPlus = true }
+                    }
+                    .padding(.top, 16)
                 }
-                .padding(.top, 16)
             }
             .padding(.horizontal, 20).padding(.vertical, 22)
         }
@@ -306,7 +308,13 @@ struct ReadMessageScreen: View {
                     originalContent: text, isPremium: profile.isPremium)
                 router.replaceTop(.chat(conversationId: conv.id))
             } catch {
-                if Backend.isFreeConversationLimitError(error) { showPlus = true }
+                if Backend.isFreeConversationLimitError(error) {
+                    if AppFeatures.proEnabled { showPlus = true }
+                    else {
+                        let fr = LanguageManager.shared.language == .french
+                        ToastCenter.shared.show(fr ? "Tu as atteint la limite de conversations gratuites." : "You've reached the free conversation limit.", error: true)
+                    }
+                }
                 else { ToastCenter.shared.show(L.texts.ui.genericError, error: true) }
             }
         }

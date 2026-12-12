@@ -129,7 +129,7 @@ struct OnboardingFinale: View {
                 }
                 ZStack {
                     if showLater || didShare {
-                        Button { Haptics.tap(); showPro = true } label: {
+                        Button { Haptics.tap(); if AppFeatures.proEnabled { showPro = true } else { router.go(.main) } } label: {
                             Text(didShare ? L.texts.strings.next : s.later)
                                 .font(.outfit(size: 14, weight: didShare ? .bold : .regular))
                                 .foregroundColor(didShare ? c.textPrimary : c.textTertiary)

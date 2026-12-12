@@ -41,7 +41,7 @@ struct InboxPage: View {
                 .refreshable { await store.refresh() }
             }
 
-            if !profile.isPremium && store.hasRealMessage {
+            if AppFeatures.proEnabled && !profile.isPremium && store.hasRealMessage {
                 ShimmeringWhoSentButton { showPlus = true }
                     .padding(.bottom, 12)
                     .transition(.move(edge: .bottom).combined(with: .opacity))

@@ -81,7 +81,7 @@ struct ChatPage: View {
 
             ModePill(secret: $secretMode).padding(.top, 10)
 
-            if !profile.isPremium {
+            if AppFeatures.proEnabled && !profile.isPremium {
                 VStack { Spacer(); ShimmeringWhoSentButton { showPlus = true }.padding(.bottom, 12) }
             }
 

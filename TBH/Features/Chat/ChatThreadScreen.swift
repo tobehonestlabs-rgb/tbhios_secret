@@ -98,7 +98,7 @@ struct ChatThreadScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let oid = conv?.original_message_id, !oid.isEmpty, !isSecret {
+            if let oid = conv?.original_message_id, !oid.isEmpty, !isSecret, profile.isPremium || AppFeatures.proEnabled {
                 roundButton { Text("👀").font(.system(size: 17)) } action: {
                     if profile.isPremium { showHints = true } else { showPlus = true }
                 }

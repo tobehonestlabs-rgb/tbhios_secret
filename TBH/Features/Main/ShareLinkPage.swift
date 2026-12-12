@@ -68,7 +68,9 @@ struct ShareLinkPage: View {
                             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(hex: 0x2A2A2A)))
                     }
                     .buttonStyle(PressableStyle())
-                    TbhPlusButton { showOptions = false; showPro = true }
+                    if AppFeatures.proEnabled {
+                        TbhPlusButton { showOptions = false; showPro = true }
+                    }
                 }
                 .padding(24)
             }
