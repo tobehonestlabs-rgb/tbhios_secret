@@ -165,7 +165,6 @@ struct ChatThreadScreen: View {
                         .onAppear { if !rows.isEmpty { Task { await store.loadOlder() } } }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(ScrollViewTuner())
                 .animation(.spring(response: 0.4, dampingFraction: 0.75), value: store.otherTyping)
             }
             .flipped()

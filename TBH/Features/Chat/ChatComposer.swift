@@ -120,9 +120,11 @@ struct ChatComposer: View {
                     .focused($focused)
                     .accessibilityIdentifier("chatInput")
             } else {
-                GrowingTextView(text: $input, isFocused: $focus15, maxLines: 5,
-                                font: UIFont(name: "Outfit-Regular", size: 15) ?? .systemFont(ofSize: 15),
-                                color: UIColor(c.primaryButton))
+                // iOS 15: plain one-line field. The UITextView-based box lost the keyboard on real devices.
+                TextField("", text: $input)
+                    .font(.outfit(size: 15)).foregroundColor(c.primaryButton)
+                    .focused($focused)
+                    .accessibilityIdentifier("chatInput")
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 12)
@@ -130,7 +132,7 @@ struct ChatComposer: View {
     }
 
     private func setFocus(_ on: Bool) {
-        if #available(iOS 16.0, *), !UITestHooks.legacyField { focused = on } else { focus15 = on }
+        focused = on
     }
 
     private func clearReply() {
