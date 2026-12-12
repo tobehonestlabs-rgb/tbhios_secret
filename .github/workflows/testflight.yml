@@ -47,7 +47,27 @@ jobs:
           done
           if [ -n "$missing" ]; then echo "::error::Missing secrets:$missing"; exit 1; fi
           mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
+          # Rebuild a clean PEM whatever way the .p8 was pasted (Windows line endings,
+          # missing BEGIN/END lines, spaces, or the whole file base64-encoded once more).
+          printf '%s' "$ASC_KEY_P8" | python3 -c '
+          import sys, re, base64
+          t = sys.stdin.read().replace("\\n", "\n").replace("\r", "")
+          body = re.sub(r"-----(BEGIN|END)[A-Z ]*-----", "", t)
+          body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+          try:
+              inner = base64.b64decode(body).decode("ascii")
+              if "PRIVATE KEY" in inner:
+                  body = re.sub(r"[^A-Za-z0-9+/=]", "", re.sub(r"-----(BEGIN|END)[A-Z ]*-----", "", inner))
+          except Exception:
+              pass
+          lines = [body[i:i+64] for i in range(0, len(body), 64)]
+          print("-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----")
+          ' > "$RUNNER_TEMP/keys/AuthKey.p8"
+          if ! openssl pkey -in "$RUNNER_TEMP/keys/AuthKey.p8" -noout 2>/dev/null; then
+            echo "::error::ASC_KEY_P8 is not a valid .p8 key (secret length ${#ASC_KEY_P8}). Paste the whole AuthKey_XXXX.p8 file content again."
+            exit 1
+          fi
+          echo "API key file OK"
 
       - name: Install XcodeGen
         run: brew install xcodegen
