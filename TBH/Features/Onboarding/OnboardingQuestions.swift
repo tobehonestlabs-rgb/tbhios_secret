@@ -108,9 +108,12 @@ private struct QuestionPage: View {
                 .font(.outfit(size: 24, weight: .bold))
                 .foregroundColor(Color(hex: 0x1C1B1B))
                 .multilineTextAlignment(.center)
-                .lineSpacing(6)
-                .padding(.horizontal, 16)
+                .lineSpacing(compactScreen ? 2 : 6)
+                // Small screens (iPhone 7/8/SE, 4.7"): shrink the question instead of cutting it with "…".
+                .minimumScaleFactor(0.55)
+                .padding(.horizontal, compactScreen ? 4 : 16)
                 .frame(maxHeight: .infinity)
+                .layoutPriority(1)
             Spacer().frame(height: 8)
             ForEach(Array(options.enumerated()), id: \.offset) { idx, text in
                 OptionTile(text: text, isSelected: selected.contains(idx), logo: logos?[safe: idx]) { onToggle(idx) }
@@ -143,6 +146,7 @@ private struct OptionTile: View {
                 Text(text)
                     .font(.outfit(size: 18, weight: isSelected ? .bold : .semiBold))
                     .foregroundColor(isSelected ? .white : black)
+                    .lineLimit(2).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, alignment: logo == nil ? .center : .leading)
                 if isSelected && logo != nil {
                     Image(systemName: "checkmark.circle.fill").foregroundColor(.white).font(.system(size: 20))
@@ -150,15 +154,18 @@ private struct OptionTile: View {
                 }
             }
             .padding(.horizontal, 20)
-            .frame(height: 64)
+            .frame(height: compactScreen ? 54 : 64)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(isSelected ? black : .white))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.black.opacity(isSelected ? 0 : 0.094), lineWidth: 1))
             .scaleEffect(isSelected ? 1.0 : 0.985)
         }
         .buttonStyle(PressableStyle(scale: 0.96, haptic: false))
-        .padding(.vertical, 5)
+        .padding(.vertical, compactScreen ? 3 : 5)
     }
 }
+
+/// 4.7" iPhones and smaller (iPhone 7/8/SE are 667 pt tall).
+private var compactScreen: Bool { UIScreen.main.bounds.height < 700 }
 
 extension View {
     /// Inverts black-outline/white-fill logos on dark backgrounds (Android logoColorFilter).
