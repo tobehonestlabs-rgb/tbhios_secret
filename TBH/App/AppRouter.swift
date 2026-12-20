@@ -159,8 +159,12 @@ public final class AppRouter: ObservableObject {
 
     // MARK: Deep links
 
-    /// tbht.link / tbhonest.net /send/<slug>
+    /// tbht.link / tbhonest.net /send/<slug>, or tbh-app://send/<slug> (the web page's "Open in app" button).
     public static func sendSlug(from url: URL) -> String? {
+        if url.scheme?.lowercased() == "tbh-app", url.host?.lowercased() == "send" {
+            let slug = sanitizeSlug(url.pathComponents.filter { $0 != "/" }.first ?? "")
+            return slug.isEmpty ? nil : slug
+        }
         guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = url.host?.lowercased(),
               ["tbht.link", "www.tbht.link", "tbhonest.net", "www.tbhonest.net"].contains(host) else { return nil }
@@ -171,7 +175,7 @@ public final class AppRouter: ObservableObject {
     }
 
     public func handle(url: URL) {
-        if url.scheme == "tbh-app" {
+        if url.scheme == "tbh-app", url.host?.lowercased() != "send" {
             SB.client.auth.handle(url)
             return
         }

@@ -6,5 +6,10 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:tbht.link</string>
+		<string>applinks:www.tbht.link</string>
+	</array>
 </dict>
 </plist>
