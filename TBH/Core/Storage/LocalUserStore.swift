@@ -18,6 +18,7 @@ public enum LocalUserStore {
     private static let blockedKey = "blocked_senders_set"
     private static let reportedKey = "reported_messages_set"
     private static let pendingKey = "onboarding_photo_pending"
+    private static let rulesKey = "accepted_rules_version"
 
     // MARK: Prompt & card
     public static var promptText: String {
@@ -111,6 +112,12 @@ public enum LocalUserStore {
     }
     public static func isMessageReported(_ id: String) -> Bool { !id.isEmpty && reportedMessages.contains(id) }
 
+    /// App version for which the sending rules were accepted.
+    public static var acceptedRulesVersion: String? {
+        get { d.string(forKey: rulesKey) }
+        set { d.set(newValue, forKey: rulesKey) }
+    }
+
     // MARK: Push
     public static var pushToken: String? {
         get { d.string(forKey: pushTokenKey) }
@@ -121,7 +128,7 @@ public enum LocalUserStore {
     public static func clear() {
         let keep = ["theme_mode", "tbh_selected_language"]
         for key in d.dictionaryRepresentation().keys where !keep.contains(key) {
-            if key.hasPrefix("cached_") || key.hasPrefix("has_profile_") || [promptKey, cardTypeKey, blockedKey, reportedKey, pendingKey].contains(key) {
+            if key.hasPrefix("cached_") || key.hasPrefix("has_profile_") || [promptKey, cardTypeKey, blockedKey, reportedKey, pendingKey, rulesKey].contains(key) {
                 d.removeObject(forKey: key)
             }
         }

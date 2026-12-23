@@ -28,6 +28,7 @@ struct SettingsScreen: View {
 
     var body: some View {
         let s = L.texts.strings
+        let rules = SendRulesStrings.get(L.language)
         ZStack {
             c.backgroundGrouped.ignoresSafeArea()
             VStack(spacing: 0) {
@@ -63,6 +64,12 @@ struct SettingsScreen: View {
                             SettingsRow(icon: "square.and.arrow.up", label: s.followUsOnX, sub: "@tbh_studio", external: true) { open("https://x.com/tbh_studio") }
                             SettingsDivider()
                             SettingsRow(icon: "doc.text", label: s.termsAndConditions, sub: "tbht.link/legal", external: true) { open("https://tbht.link/legal") }
+                            Group {
+                                SettingsDivider()
+                                SettingsRow(icon: "exclamationmark.shield", label: rules.standards, sub: "tbht.link/safety", external: true) { SendRules.openStandards() }
+                                SettingsDivider()
+                                SettingsRow(icon: "flag", label: rules.report, sub: SendRules.reportEmail, external: true) { SendRules.reportContent() }
+                            }
                         }
                         .appear(appeared, delay: 0.14)
 
