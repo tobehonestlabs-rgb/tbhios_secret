@@ -244,19 +244,32 @@ struct ReadMessageScreen: View {
                 ConfirmBody(title: s.reportConfirmTitle, message: s.reportConfirmSub, confirm: s.reportMessage, cancel: s.cancel,
                             onCancel: { showReport = false }) {
                     showReport = false
-                    store.report(message)
-                    Haptics.success()
-                    ToastCenter.shared.show(s.reportSuccess)
+                    Task {
+                        if await store.report(message) {
+                            Haptics.success()
+                            ToastCenter.shared.show(s.reportSuccess)
+                        } else {
+                            ToastCenter.shared.show(L.texts.chat.actionFailed, error: true)
+                        }
+                    }
                 }
             }
             TbhDialog(isPresented: $showBlock) {
                 ConfirmBody(title: s.blockConfirmTitle, message: s.blockConfirmSub, confirm: s.blockSender, cancel: s.cancel,
                             onCancel: { showBlock = false }) {
                     showBlock = false
-                    store.block(message)
-                    Haptics.success()
-                    ToastCenter.shared.show(s.blockSuccess)
-                    router.pop()
+                    Task {
+                        switch await store.block(message) {
+                        case .blocked:
+                            Haptics.success()
+                            ToastCenter.shared.show(s.blockSuccess)
+                            router.pop()
+                        case .senderUnknown:
+                            ToastCenter.shared.show(ChatSafetyStrings.current.senderUnknown, error: true, seconds: 4)
+                        case .failed:
+                            ToastCenter.shared.show(L.texts.chat.actionFailed, error: true)
+                        }
+                    }
                 }
             }
         }

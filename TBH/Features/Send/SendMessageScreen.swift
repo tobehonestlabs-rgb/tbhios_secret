@@ -45,6 +45,7 @@ enum WebSendApi {
             body.append(image)
             body.append("\r\n".data(using: .utf8)!)
         }
+        field("device_fingerprint", LocalUserStore.installId)
         field("ip_address", h.ipAddress); field("country", h.country); field("city", h.city)
         field("region", h.region); field("latitude", h.latitude); field("longitude", h.longitude)
         field("browser_name", h.browserName); field("phone_type", h.phoneType)

@@ -59,6 +59,12 @@ final class ConversationListStore: ObservableObject {
         Haptics.soft()
     }
 
+    /// The server already hides a blocked conversation; this only spares the wait for the next refresh.
+    func removeBlocked(_ id: String) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { conversations.removeAll { $0.id == id } }
+        kick()
+    }
+
     func delete(_ id: String) {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { conversations.removeAll { $0.id == id } }
         Task {

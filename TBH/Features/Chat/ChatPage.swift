@@ -33,6 +33,8 @@ struct ChatPage: View {
     @State private var prefsVersion = 0
     @State private var optionsFor: ConversationModel?
     @State private var renaming: ConversationModel?
+    @State private var safetyFor: String?
+    @State private var safetyAction: ChatSafetyAction?
     @State private var showPlus = false
 
     private var shown: [ConversationModel] {
@@ -98,6 +100,7 @@ struct ChatPage: View {
                     } onCancel: { renaming = nil }
                 }
             }
+            ChatSafetyDialog(conversationId: safetyFor ?? "", action: $safetyAction)
         }
         .sheet(isPresented: $showPlus) { TBHPlusSheet() }
         .onAppear { store.start() }
@@ -143,12 +146,20 @@ struct ChatPage: View {
                 }
             }
             Rectangle().fill(c.divider).frame(height: 0.8).padding(.vertical, 6)
+            SheetAction(icon: "flag", label: ChatSafetyStrings.current.report, tint: c.danger) { askSafety(.report, conv.id) }
+            SheetAction(icon: "nosign", label: ChatSafetyStrings.current.block, tint: c.danger) { askSafety(.block, conv.id) }
             SheetAction(icon: "trash", label: s.deleteConversation, tint: c.danger) {
                 optionsFor = nil; Haptics.warning(); store.delete(conv.id)
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 32)
         .id(prefsVersion)
+    }
+
+    private func askSafety(_ action: ChatSafetyAction, _ id: String) {
+        optionsFor = nil
+        safetyFor = id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { safetyAction = action }
     }
 }
 

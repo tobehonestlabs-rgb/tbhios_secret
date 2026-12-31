@@ -329,14 +329,49 @@ public enum Backend {
         } catch { return 1 }
     }
 
-    /// Sets reported = true on the message (the recipient's RLS policy allows it).
-    public static func reportMessage(_ messageId: String) async {
+    private struct IdRow: Decodable { let id: String }
+
+    /// Sets reported = true on the message (the recipient's RLS policy allows it), which files a report.
+    /// True only when the server saved it: a refused update changes no row and raises no error.
+    public static func reportMessage(_ messageId: String) async -> Bool {
         let id = messageId.trimmingCharacters(in: .whitespaces)
-        guard !id.isEmpty else { return }
+        guard !id.isEmpty else { return false }
         do {
             let q = try db.from(SupabaseKeys.messageTable).update(["reported": true])
-            try await (isUUID(id) ? q.or("message_id.eq.\(id),id.eq.\(id)") : q.eq("message_id", value: id)).execute()
-        } catch { print("[Backend] reportMessage: \(error)") }
+            let rows: [IdRow] = try await (isUUID(id) ? q.or("message_id.eq.\(id),id.eq.\(id)") : q.eq("message_id", value: id))
+                .select("id").execute().value
+            return !rows.isEmpty
+        } catch { print("[Backend] reportMessage: \(error)"); return false }
+    }
+
+    public enum BlockResult { case blocked, senderUnknown, failed }
+
+    /// Blocks the anonymous sender of a received message. The database then drops everything
+    /// that sender writes, so there is no message, no notification and no e-mail.
+    public static func blockMessageSender(_ messageId: String) async -> BlockResult {
+        do {
+            try await db.rpc("block_message_sender", params: ["p_message_id": messageId]).execute()
+            return .blocked
+        } catch {
+            print("[Backend] blockMessageSender: \(error)")
+            return (error as? PostgrestError)?.message == "sender_unknown" ? .senderUnknown : .failed
+        }
+    }
+
+    /// Blocks the other person of a chat: neither side can write in it any more.
+    public static func blockConversation(_ id: String) async -> Bool {
+        do {
+            try await db.rpc("block_conversation", params: ["p_conversation_id": id]).execute()
+            return true
+        } catch { print("[Backend] blockConversation: \(error)"); return false }
+    }
+
+    /// Sends a copy of the latest messages of a chat to the moderation team.
+    public static func reportConversation(_ id: String) async -> Bool {
+        do {
+            try await db.rpc("report_conversation", params: ["p_conversation_id": id]).execute()
+            return true
+        } catch { print("[Backend] reportConversation: \(error)"); return false }
     }
 
     // MARK: - Push token

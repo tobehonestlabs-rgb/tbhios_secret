@@ -17,6 +17,7 @@ public enum LocalUserStore {
     private static let messagesKey = "cached_messages_json"
     private static let blockedKey = "blocked_senders_set"
     private static let reportedKey = "reported_messages_set"
+    private static let installKey = "install_id"
     private static let pendingKey = "onboarding_photo_pending"
 
     // MARK: Prompt & card
@@ -110,6 +111,16 @@ public enum LocalUserStore {
         var s = reportedMessages; s.insert(id); d.set(Array(s), forKey: reportedKey)
     }
     public static func isMessageReported(_ id: String) -> Bool { !id.isEmpty && reportedMessages.contains(id) }
+
+    /// Random id of this install, like the one the website sends with a message. It lets a receiver
+    /// block this phone alone; without it a block falls back to the IP address, which many phones
+    /// can share. Signing out keeps it, so that does not lift a block.
+    public static var installId: String {
+        if let saved = d.string(forKey: installKey) { return saved }
+        let id = "app-" + UUID().uuidString.lowercased()
+        d.set(id, forKey: installKey)
+        return id
+    }
 
     // MARK: Push
     public static var pushToken: String? {

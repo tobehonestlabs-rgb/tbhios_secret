@@ -59,6 +59,7 @@ final class MessageStore: ObservableObject {
                 let fetched = try await Backend.receivedMessages(userId)
                 apply(sorted(filterBlocked(fetched)))
                 loadedOnce = true
+                await finishLocalBlocks(fetched)
                 return
             } catch {
                 attempt += 1
@@ -156,16 +157,36 @@ final class MessageStore: ObservableObject {
         Task { await Backend.markMessageOpened(messageId: msg.effectiveMessageId, uuid: msg.id) }
     }
 
-    func report(_ msg: Message) {
-        LocalUserStore.markMessageReported(msg.effectiveMessageId)
-        Task { await Backend.reportMessage(msg.effectiveMessageId) }
+    func report(_ msg: Message) async -> Bool {
+        let ok = await Backend.reportMessage(msg.effectiveMessageId)
+        if ok { LocalUserStore.markMessageReported(msg.effectiveMessageId) }
+        return ok
     }
 
-    func block(_ msg: Message) {
-        LocalUserStore.blockSender([msg.from_user, msg.device_fingerprint, msg.ip_address, msg.effectiveMessageId]
-            .compactMap { $0?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+    /// Blocks on the server first; the messages only disappear once that worked.
+    func block(_ msg: Message) async -> Backend.BlockResult {
+        let result = await Backend.blockMessageSender(msg.effectiveMessageId)
+        guard result == .blocked else { return result }
+        // The IP address only counts without a device id: phones on one mobile network share it.
+        let device = clean(msg.device_fingerprint) ?? clean(msg.ip_address)
+        LocalUserStore.blockSender([clean(msg.from_user), device, clean(msg.effectiveMessageId)].compactMap { $0 })
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { messages = filterBlocked(messages) }
         save()
+        return result
+    }
+
+    /// Earlier versions only blocked on the phone. The server hides the messages of a blocked
+    /// sender, so one that still arrives although it was blocked here needs a real block.
+    private func finishLocalBlocks(_ fetched: [Message]) async {
+        for msg in fetched where LocalUserStore.isSenderBlocked(msg.effectiveMessageId)
+            && (clean(msg.device_fingerprint) ?? clean(msg.ip_address)) != nil {
+            _ = await Backend.blockMessageSender(msg.effectiveMessageId)
+        }
+    }
+
+    private func clean(_ value: String?) -> String? {
+        guard let v = value?.trimmingCharacters(in: .whitespaces), !v.isEmpty else { return nil }
+        return v
     }
 
     // MARK: Helpers

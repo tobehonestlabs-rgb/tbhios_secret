@@ -19,6 +19,7 @@ struct ChatThreadScreen: View {
     @State private var options: ChatMessageModel?
     @State private var fullScreen: String?
     @State private var showHints = false
+    @State private var safetyAction: ChatSafetyAction?
     @State private var showPlus = false
     @State private var chatShare: [String]??  = nil
     @State private var shareImage: UIImage?
@@ -107,6 +108,8 @@ struct ChatThreadScreen: View {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .semibold)).foregroundColor(c.primaryButton)
             } action: { chatShare = .some(nil) }
             Menu {
+                Button(role: .destructive) { safetyAction = .report } label: { Label(ChatSafetyStrings.current.report, systemImage: "flag") }
+                Button(role: .destructive) { safetyAction = .block } label: { Label(ChatSafetyStrings.current.block, systemImage: "nosign") }
                 Button(role: .destructive) { deleteConversation() } label: { Label(s.deleteConversation, systemImage: "trash") }
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold)).foregroundColor(c.primaryButton)
@@ -302,6 +305,7 @@ struct ChatThreadScreen: View {
                 ChatSenderHints(originalMessageId: oid) { showHints = false }
             }
         }
+        ChatSafetyDialog(conversationId: conversationId, action: $safetyAction) { router.pop() }
         ShareTutorialHost(gate: tutorial, link: profile.link)
     }
 
