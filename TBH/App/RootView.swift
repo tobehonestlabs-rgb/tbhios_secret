@@ -93,7 +93,7 @@ struct PushStackView: View {
 
     @ViewBuilder private func screen(for route: PushRoute) -> some View {
         switch route {
-        case .sender(let slug): SendMessageScreen(slug: slug)
+        case .sender(let slug): SendGateScreen(slug: slug)
         case .readMessage(let m): ReadMessageScreen(message: m)
         case .settings: SettingsScreen()
         case .inviteContacts(let original): InviteContactsScreen(originalContent: original)

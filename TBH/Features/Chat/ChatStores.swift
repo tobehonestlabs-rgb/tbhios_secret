@@ -305,6 +305,30 @@ final class ChatThreadStore: ObservableObject {
         }
     }
 
+    // MARK: Edit and delete
+
+    /// Both return nil on success, otherwise the server's error code.
+    func editMessage(_ m: ChatMessageModel, text: String) async -> String? {
+        await change { try await ChatApi.editMessage(m, text: text) }
+    }
+
+    func deleteMessage(_ m: ChatMessageModel) async -> String? {
+        await change { try await ChatApi.deleteMessage(m) }
+    }
+
+    private func change(_ request: () async throws -> ChatMessageModel) async -> String? {
+        do {
+            let saved = try await request()
+            await absorb([saved])
+            serverMessages = updateQuotes(serverMessages, of: saved)
+            return nil
+        } catch let e as ChatApi.MessageActionError {
+            return e.code
+        } catch {
+            return "network"
+        }
+    }
+
     // MARK: Typing (the event carries no data)
 
     func onTyping() {

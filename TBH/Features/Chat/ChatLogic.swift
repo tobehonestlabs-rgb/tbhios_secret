@@ -6,15 +6,26 @@ extension ChatMessageModel {
     var instant: Date { ISODate.parse(created_at) ?? Date(timeIntervalSince1970: 0) }
 }
 
-/// The only way messages enter a list: dedupe by id (incoming wins), never un-read a read
-/// message, time order.
+/// True when `new` is a copy fetched before the edit or deletion that `old` already shows.
+private func isOlderVersion(_ old: ChatMessageModel, _ new: ChatMessageModel) -> Bool {
+    if old.isDeleted { return !new.isDeleted }
+    if new.isDeleted { return false }
+    guard let shown = ISODate.parse(old.edited_at) else { return false }
+    return ISODate.parse(new.edited_at).map { $0 < shown } ?? true
+}
+
+/// The only way messages enter a list: dedupe by id (incoming wins, unless it is older than an
+/// edit or deletion already shown), never un-read a read message, time order.
 func mergeMessages(_ existing: [ChatMessageModel], _ incoming: [ChatMessageModel]) -> [ChatMessageModel] {
     if incoming.isEmpty { return existing }
     var byId: [String: ChatMessageModel] = [:]
     for m in existing { byId[m.id] = m }
-    for var m in incoming {
-        if byId[m.id]?.is_read == true && !m.is_read { m.is_read = true }
-        byId[m.id] = m
+    for m in incoming {
+        let old = byId[m.id]
+        var latest = m
+        if let old, isOlderVersion(old, m) { latest = old }
+        if old?.is_read == true || m.is_read { latest.is_read = true }
+        byId[m.id] = latest
     }
     return byId.values.sorted { a, b in
         let ta = a.instant, tb = b.instant
@@ -41,6 +52,54 @@ func incrementalCursor(_ messages: [ChatMessageModel], myId: String) -> Date? {
     let oldestUnread = messages.filter { $0.sender_id == myId && !$0.is_read }.map(\.instant).min()
     let start = (oldestUnread.map { $0 < newest } ?? false) ? oldestUnread! : newest
     return start.addingTimeInterval(-300)
+}
+
+// MARK: Edit and delete
+
+/// My own text, for 15 minutes after sending. The server checks the same rules.
+func canEdit(_ m: ChatMessageModel, myId: String, now: Date = Date()) -> Bool {
+    guard m.sender_id == myId, !m.isDeleted, let sent = ISODate.parse(m.created_at),
+          !(m.content ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+    return now.timeIntervalSince(sent) < 15 * 60
+}
+
+/// My own message, at any time.
+func canDelete(_ m: ChatMessageModel, myId: String) -> Bool { m.sender_id == myId && !m.isDeleted }
+
+/// Replies carry a copy of the text they quote: keep it in step with an edited or deleted message.
+func updateQuotes(_ messages: [ChatMessageModel], of source: ChatMessageModel) -> [ChatMessageModel] {
+    messages.map { m in
+        guard m.reply_to_id == source.id else { return m }
+        var m = m
+        if source.isDeleted {
+            m.reply_to_id = nil; m.reply_to_content = nil
+        } else if source.edited_at != nil {
+            m.reply_to_content = source.content
+        }
+        return m
+    }
+}
+
+/// English and French, like the web; other languages use English.
+struct MessageActionStrings {
+    let edit, editing, edited, deleted, deleteTitle, deleteMessage, editWindowExpired, gone: String
+
+    static func get(_ lang: AppLanguage) -> MessageActionStrings {
+        switch lang {
+        case .french: return .init(
+            edit: "Modifier", editing: "Modification du message", edited: "modifié", deleted: "Message supprimé",
+            deleteTitle: "Supprimer ce message ?",
+            deleteMessage: "Il sera supprimé pour vous deux. Cette action est définitive.",
+            editWindowExpired: "Un message peut être modifié pendant 15 minutes après l'envoi.",
+            gone: "Ce message n'existe plus.")
+        default: return .init(
+            edit: "Edit", editing: "Editing message", edited: "edited", deleted: "Message deleted",
+            deleteTitle: "Delete this message?",
+            deleteMessage: "It will be removed for both of you. This cannot be undone.",
+            editWindowExpired: "A message can only be edited for 15 minutes after it is sent.",
+            gone: "This message no longer exists.")
+        }
+    }
 }
 
 enum ChatRow: Identifiable, Equatable {

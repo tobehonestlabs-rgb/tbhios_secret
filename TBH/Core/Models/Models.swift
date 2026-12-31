@@ -179,10 +179,13 @@ public struct ChatMessageModel: Codable, Equatable, Identifiable, Hashable {
     public var audio_path: String? = nil
     public var audio_duration_ms: Int64? = nil
     public var audio_mime: String? = nil
+    // Set by the server when the sender edits or deletes the message. Never sent on insert.
+    public var edited_at: String? = nil
+    public var deleted_at: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, conversation_id, sender_id, content, image_url, gif_url, is_read, created_at,
-             reply_to_id, reply_to_content, audio_path, audio_duration_ms, audio_mime
+             reply_to_id, reply_to_content, audio_path, audio_duration_ms, audio_mime, edited_at, deleted_at
     }
 
     public init(id: String = UUID().uuidString.lowercased(), conversation_id: String, sender_id: String,
@@ -208,6 +211,8 @@ public struct ChatMessageModel: Codable, Equatable, Identifiable, Hashable {
         audio_path = try? c.decodeIfPresent(String.self, forKey: .audio_path)
         audio_duration_ms = try? c.decodeIfPresent(Int64.self, forKey: .audio_duration_ms)
         audio_mime = try? c.decodeIfPresent(String.self, forKey: .audio_mime)
+        edited_at = try? c.decodeIfPresent(String.self, forKey: .edited_at)
+        deleted_at = try? c.decodeIfPresent(String.self, forKey: .deleted_at)
     }
 
     /// Insert payload: nil fields are left out (Android EncodeDefault.NEVER).
@@ -228,6 +233,7 @@ public struct ChatMessageModel: Codable, Equatable, Identifiable, Hashable {
         try c.encodeIfPresent(audio_mime, forKey: .audio_mime)
     }
 
+    public var isDeleted: Bool { deleted_at != nil }
     public var isVoice: Bool { !(audio_path ?? "").isEmpty }
     public var createdDate: Date? { ISODate.parse(created_at) }
 }

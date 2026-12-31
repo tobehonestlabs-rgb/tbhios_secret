@@ -153,7 +153,7 @@ struct ChatShareSheet: View {
     @State private var rendering = false
     @State private var sharing: ShareTarget?
 
-    private var candidates: [ChatMessageModel] { Array(messages.filter { $0.created_at != nil }.suffix(40)) }
+    private var candidates: [ChatMessageModel] { Array(messages.filter { $0.created_at != nil && !$0.isDeleted }.suffix(40)) }
     private var order: [String: Int] { Dictionary(uniqueKeysWithValues: candidates.enumerated().map { ($1.id, $0) }) }
 
     private func shown(_ ids: [String], _ hide: Bool) -> [ChatMessageModel] {

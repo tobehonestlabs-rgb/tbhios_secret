@@ -21,11 +21,15 @@ public enum SocialShare {
         case .snapchat:
             copyLink(link)
             presentSheet(items: [image])
-        case .whatsapp:
-            presentSheet(items: [image, "\(s.shareCaption) \(link)"])
-        case .other:
-            presentSheet(items: [image, "\(s.shareCaption) \(link)"])
+        case .whatsapp, .other:
+            presentSheet(items: [image, captionText(link: link, caption: s.shareCaption)])
         }
+    }
+
+    /// Link first, then the caption, so the link is the first thing people see
+    /// and apps that cut long text off never hide it.
+    static func captionText(link: String, caption: String) -> String {
+        [link, caption].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     public static func copyLink(_ link: String, toast: Bool = true) {

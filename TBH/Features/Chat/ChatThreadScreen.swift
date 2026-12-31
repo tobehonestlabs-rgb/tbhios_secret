@@ -15,6 +15,8 @@ struct ChatThreadScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var replyTo: ChatMessageModel?
+    @State private var editing: ChatMessageModel?
+    @State private var confirmDelete: ChatMessageModel?
     @State private var flashId: String?
     @State private var options: ChatMessageModel?
     @State private var fullScreen: String?
@@ -60,7 +62,7 @@ struct ChatThreadScreen: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
-                ChatComposer(store: store, replyTo: $replyTo,
+                ChatComposer(store: store, replyTo: $replyTo, editing: $editing, onSaveEdit: saveEdit,
                              canRecordVoice: store.conversation.map { $0.participant_1 == me } ?? false)
             }
             .padding(.bottom, keyboard.height)
@@ -204,7 +206,7 @@ struct ChatThreadScreen: View {
             ChatMessageRow(message: m, isMe: m.sender_id == me, joinsPrevious: jp, joinsNext: jn,
                            sendState: states[m.id], localPhoto: store.knownPhotos[m.id], localVoice: store.knownVoices[m.id],
                            highlighted: flashId == m.id,
-                           onReply: { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { replyTo = m } },
+                           onReply: { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { editing = nil; replyTo = m } },
                            onLongPress: { options = m },
                            onPhoto: { fullScreen = $0 },
                            onQuote: { id in jump(to: id) },
@@ -267,7 +269,7 @@ struct ChatThreadScreen: View {
                         .padding(12).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(c.mist))
                         .padding(.bottom, 10)
                     SheetAction(icon: "arrowshape.turn.up.left", label: s.reply) {
-                        options = nil; withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { replyTo = target }
+                        options = nil; withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { editing = nil; replyTo = target }
                     }
                     if target.created_at != nil {
                         SheetAction(icon: "square.and.arrow.up", label: s.share) {
@@ -280,9 +282,24 @@ struct ChatThreadScreen: View {
                             options = nil; UIPasteboard.general.string = text; Haptics.success(); ToastCenter.shared.show(s.copied)
                         }
                     }
+                    if canEdit(target, myId: me) {
+                        SheetAction(icon: "pencil", label: MessageActionStrings.get(L.language).edit) {
+                            options = nil
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { replyTo = nil; editing = target }
+                        }
+                    }
+                    if canDelete(target, myId: me) {
+                        SheetAction(icon: "trash", label: L.texts.chat.delete, tint: c.danger) {
+                            options = nil
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { confirmDelete = target }
+                        }
+                    }
                 }
                 .padding(.horizontal, 20).padding(.bottom, 32)
             }
+        }
+        TbhDialog(isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
+            if let target = confirmDelete { deleteDialog(target) }
         }
         TbhBottomSheet(isPresented: Binding(get: { chatShare != nil }, set: { if !$0 { chatShare = nil } }), cornerRadius: 28) {
             if let selection = chatShare {
@@ -309,7 +326,60 @@ struct ChatThreadScreen: View {
         ShareTutorialHost(gate: tutorial, link: profile.link)
     }
 
+    private func deleteDialog(_ target: ChatMessageModel) -> some View {
+        let t = MessageActionStrings.get(L.language)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(t.deleteTitle).font(.outfit(size: 18, weight: .bold)).foregroundColor(c.textPrimary)
+            Text(t.deleteMessage).font(.outfit(size: 14)).foregroundColor(c.textSecondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 14) {
+                Spacer()
+                Button(L.texts.strings.cancel) { confirmDelete = nil }
+                    .font(.outfit(size: 15)).foregroundColor(c.textSecondary)
+                Button {
+                    confirmDelete = nil
+                    deleteMessage(target)
+                } label: {
+                    Text(L.texts.chat.delete).font(.outfit(size: 15, weight: .semiBold)).foregroundColor(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(c.danger))
+                }
+                .buttonStyle(PressableStyle())
+            }
+            .padding(.top, 8)
+        }
+    }
+
     // MARK: Actions
+
+    private func saveEdit(_ target: ChatMessageModel, _ text: String) {
+        Task {
+            if let code = await store.editMessage(target, text: text) {
+                showActionError(code)
+            } else if editing?.id == target.id {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { editing = nil }
+            }
+        }
+    }
+
+    private func deleteMessage(_ target: ChatMessageModel) {
+        Haptics.warning()
+        if editing?.id == target.id { editing = nil }
+        if replyTo?.id == target.id { replyTo = nil }
+        Task {
+            if let code = await store.deleteMessage(target) { showActionError(code) }
+        }
+    }
+
+    private func showActionError(_ code: String) {
+        let t = MessageActionStrings.get(L.language)
+        let text: String
+        switch code {
+        case "edit_window_expired": text = t.editWindowExpired
+        case "message_deleted", "message_not_found": text = t.gone
+        default: text = L.texts.chat.actionFailed
+        }
+        ToastCenter.shared.show(text, error: true)
+    }
 
     private func deleteConversation() {
         Haptics.warning()
@@ -444,8 +514,12 @@ struct ChatMessageRow: View {
                     .buttonStyle(.plain)
                     .padding(.bottom, -8)
                 }
-                bubble
-                    .zIndex(1)
+                if message.isDeleted {
+                    deletedBubble
+                } else {
+                    bubble
+                        .zIndex(1)
+                }
                 meta(s)
             }
             if !isMe { Spacer(minLength: 64) }
@@ -455,7 +529,7 @@ struct ChatMessageRow: View {
         }
         .padding(.top, joinsPrevious ? 2 : 8)
         .contentShape(Rectangle())
-        .simultaneousGesture(onServer ? swipe : nil)
+        .simultaneousGesture(onServer && !message.isDeleted ? swipe : nil)
         .scaleEffect(appeared ? 1 : 0.6, anchor: isMe ? .bottomTrailing : .bottomLeading)
         .offset(y: appeared ? 0 : 14)
         .opacity(appeared ? 1 : 0)
@@ -475,6 +549,14 @@ struct ChatMessageRow: View {
                 armed = false
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { drag = 0 }
             }
+    }
+
+    /// What stays, on both sides, of a message its sender deleted.
+    private var deletedBubble: some View {
+        Text(MessageActionStrings.get(L.language).deleted).font(.outfit(size: 14)).italic()
+            .foregroundColor(c.muted)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .overlay(bubbleShape(isMe: isMe, joinsPrevious: joinsPrevious, joinsNext: joinsNext).stroke(c.muted.opacity(0.4), lineWidth: 1))
     }
 
     private var bubble: some View {
@@ -523,9 +605,13 @@ struct ChatMessageRow: View {
         case .sending:
             metaLine(L.texts.chat.sending, icon: "clock")
         default:
-            if !joinsNext {
-                metaLine(formatMessageTime(message.created_at) + (isMe ? "  " + (message.is_read ? s.read : s.sent) : ""),
-                         icon: isMe ? (message.is_read ? "checkmark.circle.fill" : "checkmark") : nil)
+            let mine = isMe && !message.isDeleted
+            let edited = message.edited_at != nil && !message.isDeleted
+            if !joinsNext || edited {
+                metaLine(formatMessageTime(message.created_at)
+                            + (edited ? "  " + MessageActionStrings.get(L.language).edited : "")
+                            + (mine ? "  " + (message.is_read ? s.read : s.sent) : ""),
+                         icon: mine ? (message.is_read ? "checkmark.circle.fill" : "checkmark") : nil)
             }
         }
     }

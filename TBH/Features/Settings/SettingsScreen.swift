@@ -28,6 +28,7 @@ struct SettingsScreen: View {
 
     var body: some View {
         let s = L.texts.strings
+        let rules = SendRulesStrings.get(L.language)
         ZStack {
             c.backgroundGrouped.ignoresSafeArea()
             VStack(spacing: 0) {
@@ -63,6 +64,12 @@ struct SettingsScreen: View {
                             SettingsRow(icon: "square.and.arrow.up", label: s.followUsOnX, sub: "@tbh_studio", external: true) { open("https://x.com/tbh_studio") }
                             SettingsDivider()
                             SettingsRow(icon: "doc.text", label: s.termsAndConditions, sub: "tbht.link/legal", external: true) { open("https://tbht.link/legal") }
+                            Group {
+                                SettingsDivider()
+                                SettingsRow(icon: "exclamationmark.shield", label: rules.standards, sub: "tbht.link/safety", external: true) { SendRules.openStandards() }
+                                SettingsDivider()
+                                SettingsRow(icon: "flag", label: rules.report, sub: SendRules.reportEmail, external: true) { SendRules.reportContent() }
+                            }
                         }
                         .appear(appeared, delay: 0.14)
 
@@ -318,7 +325,9 @@ struct SettingsScreen: View {
         deleting = true; error = nil
         Task {
             var ok = false
+            var sessionExpired = SB.client.auth.currentSession == nil
             if let res = try? await WebAPI.request("api/user/delete") {
+                sessionExpired = res.1 == 401
                 let body = (try? JSONSerialization.jsonObject(with: res.0)) as? [String: Any]
                 ok = res.1 == 200 && (body?["ok"] as? Bool ?? true)
             }
@@ -330,7 +339,7 @@ struct SettingsScreen: View {
                 router.go(.auth)
             } else {
                 Haptics.error()
-                withAnimation { error = L.texts.ui.genericError }
+                withAnimation { error = sessionExpired ? DeleteAccountStrings.sessionExpired : L.texts.ui.genericError }
             }
         }
     }
@@ -466,6 +475,13 @@ extension UIImage {
 /// Delete-account texts, taken from the website's i18n (Android has no delete button).
 struct DeleteAccountStrings {
     let deleteAccount: String, deleteAccountQ: String, deleteWarning: String, deleting: String, yesDeleteEverything: String
+
+    /// Shown when the server no longer accepts the session. French and English only for now.
+    @MainActor static var sessionExpired: String {
+        LanguageManager.shared.language == .french
+            ? "Ta session a expiré. Déconnecte-toi, reconnecte-toi, puis réessaie."
+            : "Your session expired. Log out, log back in, then try again."
+    }
 
     @MainActor static var current: DeleteAccountStrings {
         switch LanguageManager.shared.language {

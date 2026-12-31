@@ -57,9 +57,11 @@ enum ChatApi {
         return try await q.order("created_at", ascending: false).limit(pageSize).execute().value
     }
 
+    /// Messages sent, edited or deleted since `from`.
     static func since(_ conversationId: String, from: Date) async throws -> [ChatMessageModel] {
         try await db.from(SupabaseKeys.conversationMessagesTable).select()
-            .eq("conversation_id", value: conversationId).gte("created_at", value: iso(from))
+            .eq("conversation_id", value: conversationId)
+            .or("created_at.gte.\(iso(from)),edited_at.gte.\(iso(from)),deleted_at.gte.\(iso(from))")
             .order("created_at", ascending: false).limit(pageSize).execute().value
     }
 
@@ -87,6 +89,29 @@ enum ChatApi {
     static func markRead(_ conversationId: String, userId: String) async {
         _ = try? await db.from(SupabaseKeys.conversationMessagesTable).update(["is_read": true])
             .eq("conversation_id", value: conversationId).neq("sender_id", value: userId).eq("is_read", value: false).execute()
+    }
+
+    /// `code` is the server's error code: edit_window_expired, message_not_found, conversation_blocked…
+    struct MessageActionError: Error { let code: String }
+
+    /// Changes the text of my message. The server refuses it 15 minutes after sending.
+    static func editMessage(_ m: ChatMessageModel, text: String) async throws -> ChatMessageModel {
+        try await messageAction(m, method: "PATCH", json: ["content": text])
+    }
+
+    /// Removes my message for both people. The web API also deletes its photo or voice file.
+    static func deleteMessage(_ m: ChatMessageModel) async throws -> ChatMessageModel {
+        try await messageAction(m, method: "DELETE", json: nil)
+    }
+
+    private static func messageAction(_ m: ChatMessageModel, method: String, json: [String: Any]?) async throws -> ChatMessageModel {
+        struct Reply: Decodable { let message: ChatMessageModel?; let error: String? }
+        let (data, status) = try await WebAPI.request("api/conversations/\(m.conversation_id)/messages/\(m.id)", method: method, json: json)
+        let reply = try? JSONDecoder().decode(Reply.self, from: data)
+        guard (200...299).contains(status), let saved = reply?.message, saved.id == m.id else {
+            throw MessageActionError(code: reply?.error ?? "HTTP \(status)")
+        }
+        return saved
     }
 
     /// One object per message id, however often it's retried.

@@ -4,11 +4,15 @@ import SwiftUI
 struct ChatComposer: View {
     @ObservedObject var store: ChatThreadStore
     @Binding var replyTo: ChatMessageModel?
+    @Binding var editing: ChatMessageModel?
+    let onSaveEdit: (ChatMessageModel, String) -> Void
     let canRecordVoice: Bool
     @StateObject private var voice = VoiceRecorder()
     @ObservedObject private var L = LanguageManager.shared
     @Environment(\.tbh) private var c
     @State private var input = ""
+    /// What was being typed before an edit; it comes back afterwards.
+    @State private var draft: String?
     @State private var gifsOpen = false
     @FocusState private var focused: Bool
     @State private var focus15 = false
@@ -23,6 +27,12 @@ struct ChatComposer: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if let e = editing {
+                ComposerBanner(icon: "pencil", title: MessageActionStrings.get(L.language).editing, message: e) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { editing = nil }
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
             if voice.phase != .idle {
                 VoiceComposerRow(recorder: voice) { file, ms in
                     if !ChatOutbox.shared.sendVoice(file, durationMs: ms, message: store.draft(replyTo: replyTo)) {
@@ -34,36 +44,47 @@ struct ChatComposer: View {
             } else {
                 HStack(alignment: .bottom, spacing: 8) {
                     HStack(alignment: .center, spacing: 2) {
-                        TBHPhotoPicker(onPick: { data in
-                            if !ChatOutbox.shared.sendPhoto(data, message: store.draft(replyTo: replyTo)) {
-                                ToastCenter.shared.show(L.texts.chat.actionFailed, error: true)
-                            } else { Haptics.success() }
-                            clearReply()
-                        }) {
-                            Image(systemName: "photo").font(.system(size: 19)).foregroundColor(c.textTertiary).frame(width: 40, height: 44)
+                        if editing == nil {
+                            TBHPhotoPicker(onPick: { data in
+                                if !ChatOutbox.shared.sendPhoto(data, message: store.draft(replyTo: replyTo)) {
+                                    ToastCenter.shared.show(L.texts.chat.actionFailed, error: true)
+                                } else { Haptics.success() }
+                                clearReply()
+                            }) {
+                                Image(systemName: "photo").font(.system(size: 19)).foregroundColor(c.textTertiary).frame(width: 40, height: 44)
+                            }
+                            Button {
+                                Haptics.tap()
+                                if !gifsOpen { setFocus(false) }
+                                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { gifsOpen.toggle() }
+                            } label: {
+                                Text("GIF").font(.outfit(size: 11, weight: .bold))
+                                    .foregroundColor(gifsOpen ? c.onPrimaryButton : c.textSecondary)
+                                    .padding(.horizontal, 8).padding(.vertical, 5)
+                                    .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(gifsOpen ? c.primaryButton : c.surfaceStrong))
+                            }
+                            .buttonStyle(PressableStyle(scale: 0.9))
                         }
-                        Button {
-                            Haptics.tap()
-                            if !gifsOpen { setFocus(false) }
-                            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { gifsOpen.toggle() }
-                        } label: {
-                            Text("GIF").font(.outfit(size: 11, weight: .bold))
-                                .foregroundColor(gifsOpen ? c.onPrimaryButton : c.textSecondary)
-                                .padding(.horizontal, 8).padding(.vertical, 5)
-                                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(gifsOpen ? c.primaryButton : c.surfaceStrong))
-                        }
-                        .buttonStyle(PressableStyle(scale: 0.9))
                         field
                     }
                     .padding(.horizontal, 4)
                     .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(c.mist))
 
-                    if canRecordVoice && !canSend {
+                    if canRecordVoice && !canSend && editing == nil {
                         MicButton(recorder: voice) { setFocus(false); gifsOpen = false }
                     } else {
                         Button {
                             guard canSend else { return }
                             Haptics.medium()
+                            if let e = editing {
+                                let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if text == e.content?.trimmingCharacters(in: .whitespacesAndNewlines) {
+                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { editing = nil }
+                                } else {
+                                    onSaveEdit(e, text)
+                                }
+                                return
+                            }
                             withAnimation(.spring(response: 0.2, dampingFraction: 0.5)) { sendBump = true }
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                                 withAnimation(.spring(response: 0.35, dampingFraction: 0.55)) { sendBump = false }
@@ -103,6 +124,18 @@ struct ChatComposer: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.86), value: voice.phase)
         .onChange(of: focused) { if $0 { withAnimation { gifsOpen = false } } }
         .onChange(of: focus15) { if $0 { withAnimation { gifsOpen = false } } }
+        .animation(.spring(response: 0.35, dampingFraction: 0.86), value: editing?.id)
+        .onChange(of: editing?.id) { id in
+            if id != nil {
+                if draft == nil { draft = input }
+                input = editing?.content ?? ""
+                gifsOpen = false
+                setFocus(true)
+            } else {
+                input = draft ?? input
+                draft = nil
+            }
+        }
         .onChange(of: replyTo?.id) { id in if id != nil { setFocus(true) } }
         .onDisappear { voice.discard() }
     }
@@ -145,14 +178,26 @@ private struct ReplyBanner: View {
     let isMine: Bool
     let onCancel: () -> Void
     @ObservedObject private var L = LanguageManager.shared
+    var body: some View {
+        ComposerBanner(icon: "arrowshape.turn.up.left", title: isMine ? L.texts.chat.replyToSelf : L.texts.chat.replyToThem,
+                       message: message, onCancel: onCancel)
+    }
+}
+
+/// Shared by the reply and edit previews.
+private struct ComposerBanner: View {
+    let icon: String
+    let title: String
+    let message: ChatMessageModel
+    let onCancel: () -> Void
     @Environment(\.tbh) private var c
     var body: some View {
         HStack(spacing: 10) {
             Capsule().fill(c.primaryButton).frame(width: 3)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Image(systemName: "arrowshape.turn.up.left").font(.system(size: 11))
-                    Text(isMine ? L.texts.chat.replyToSelf : L.texts.chat.replyToThem).font(.outfit(size: 12, weight: .semiBold)).lineLimit(1)
+                    Image(systemName: icon).font(.system(size: 11))
+                    Text(title).font(.outfit(size: 12, weight: .semiBold)).lineLimit(1)
                 }
                 .foregroundColor(c.primaryButton)
                 PreviewText(text: messagePreview(message), color: c.textTertiary, size: 13)
