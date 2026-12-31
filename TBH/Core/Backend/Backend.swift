@@ -456,7 +456,7 @@ public enum Backend {
     /// Pro on. The database refuses subscription changes coming from the app itself.
     /// If it can't be reached now, this runs again at the next app start.
     public static func verifyAppStoreTransaction(_ signedTransaction: String) async -> Bool {
-        guard let (data, code) = try? await WebAPI.request("/api/app-store/verify",
+        guard let (data, code) = try? await WebAPI.request("api/app-store/verify",
                                                            json: ["signedTransaction": signedTransaction]),
               code == 200,
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
