@@ -277,6 +277,13 @@ struct ChatThreadScreen: View {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { chatShare = .some([target.id]) }
                         }
                     }
+                    if target.isSticker, target.sender_id != me, let id = target.sticker_id {
+                        SheetAction(icon: "plus", label: StickerText.current.addToMine) { options = nil; addSticker(id) }
+                        SheetAction(icon: "flag", label: ChatSafetyStrings.current.report, tint: c.danger) {
+                            options = nil
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { safetyAction = .report }
+                        }
+                    }
                     if let text = target.content, !text.isEmpty {
                         SheetAction(icon: "doc.on.doc", label: s.copyText) {
                             options = nil; UIPasteboard.general.string = text; Haptics.success(); ToastCenter.shared.show(s.copied)
@@ -389,6 +396,19 @@ struct ChatThreadScreen: View {
                 router.pop()
             } else {
                 ToastCenter.shared.show(L.texts.chat.actionFailed, error: true)
+            }
+        }
+    }
+
+    private func addSticker(_ id: String) {
+        Task {
+            do {
+                try await StickerStore.shared.add(id)
+                Haptics.success()
+                ToastCenter.shared.show(StickerText.current.added)
+            } catch {
+                let full = (error as? StickerError)?.isFull == true
+                ToastCenter.shared.show(full ? StickerText.current.limitReached : L.texts.chat.actionFailed, error: true)
             }
         }
     }
@@ -512,12 +532,12 @@ struct ChatMessageRow: View {
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(c.mist.opacity(0.7)))
                     }
                     .buttonStyle(.plain)
-                    .padding(.bottom, -8)
+                    .padding(.bottom, message.isSticker ? 2 : -8)
                 }
                 if message.isDeleted {
                     deletedBubble
                 } else {
-                    bubble
+                    Group { if message.isSticker { sticker } else { bubble } }
                         .zIndex(1)
                 }
                 meta(s)
@@ -557,6 +577,19 @@ struct ChatMessageRow: View {
             .foregroundColor(c.muted)
             .padding(.horizontal, 14).padding(.vertical, 9)
             .overlay(bubbleShape(isMe: isMe, joinsPrevious: joinsPrevious, joinsNext: joinsNext).stroke(c.muted.opacity(0.4), lineWidth: 1))
+    }
+
+    /// A sticker stands alone, without a bubble.
+    private var sticker: some View {
+        ChatImage(sources: [message.gif_url ?? ""])
+            .frame(width: 150, height: 150)
+            .background(c.primaryButton.opacity(highlighted ? 0.12 : 0))
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(Rectangle())
+            .scaleEffect(highlighted ? 1.03 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.55), value: highlighted)
+            .accessibilityLabel(StickerText.current.sticker)
+            .onLongPressGesture(minimumDuration: 0.4) { if onServer { Haptics.medium(); onLongPress() } }
     }
 
     private var bubble: some View {

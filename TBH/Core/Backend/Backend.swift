@@ -452,15 +452,15 @@ public enum Backend {
         } catch { return false }
     }
 
-    public static func updateUserSubscription(_ uid: String, active: Bool, provider: String = "app_store",
-                                              productId: String? = nil, reference: String? = nil) async -> Bool {
-        var patch: [String: AnyJSON] = ["active_subscription": .bool(active), "subscription_provider": .string(provider)]
-        if let productId { patch["subscription_code"] = .string(productId) }
-        if let reference { patch["subscription_reference"] = .string(reference) }
-        do {
-            try await db.from(SupabaseKeys.userTable).update(patch).eq("user_id", value: uid).execute()
-            return true
-        } catch { return false }
+    /// Hands StoreKit's signed transaction to the website, which checks Apple's signature and turns
+    /// Pro on. The database refuses subscription changes coming from the app itself.
+    /// If it can't be reached now, this runs again at the next app start.
+    public static func verifyAppStoreTransaction(_ signedTransaction: String) async -> Bool {
+        guard let (data, code) = try? await WebAPI.request("/api/app-store/verify",
+                                                           json: ["signedTransaction": signedTransaction]),
+              code == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return json["active"] as? Bool == true
     }
 
     // MARK: - IP (sender insights match on it)

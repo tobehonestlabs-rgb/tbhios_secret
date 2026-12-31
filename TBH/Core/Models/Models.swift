@@ -183,9 +183,12 @@ public struct ChatMessageModel: Codable, Equatable, Identifiable, Hashable {
     public var edited_at: String? = nil
     public var deleted_at: String? = nil
 
+    /// Set on stickers. The server puts the image in gif_url, so older versions show it too.
+    public var sticker_id: String? = nil
+
     enum CodingKeys: String, CodingKey {
         case id, conversation_id, sender_id, content, image_url, gif_url, is_read, created_at,
-             reply_to_id, reply_to_content, audio_path, audio_duration_ms, audio_mime, edited_at, deleted_at
+             reply_to_id, reply_to_content, audio_path, audio_duration_ms, audio_mime, edited_at, deleted_at, sticker_id
     }
 
     public init(id: String = UUID().uuidString.lowercased(), conversation_id: String, sender_id: String,
@@ -213,6 +216,7 @@ public struct ChatMessageModel: Codable, Equatable, Identifiable, Hashable {
         audio_mime = try? c.decodeIfPresent(String.self, forKey: .audio_mime)
         edited_at = try? c.decodeIfPresent(String.self, forKey: .edited_at)
         deleted_at = try? c.decodeIfPresent(String.self, forKey: .deleted_at)
+        sticker_id = try? c.decodeIfPresent(String.self, forKey: .sticker_id)
     }
 
     /// Insert payload: nil fields are left out (Android EncodeDefault.NEVER).
@@ -231,9 +235,11 @@ public struct ChatMessageModel: Codable, Equatable, Identifiable, Hashable {
         try c.encodeIfPresent(audio_path, forKey: .audio_path)
         try c.encodeIfPresent(audio_duration_ms, forKey: .audio_duration_ms)
         try c.encodeIfPresent(audio_mime, forKey: .audio_mime)
+        try c.encodeIfPresent(sticker_id, forKey: .sticker_id)
     }
 
     public var isDeleted: Bool { deleted_at != nil }
+    public var isSticker: Bool { sticker_id != nil && !(gif_url ?? "").isEmpty }
     public var isVoice: Bool { !(audio_path ?? "").isEmpty }
     public var createdDate: Date? { ISODate.parse(created_at) }
 }

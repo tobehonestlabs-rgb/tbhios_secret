@@ -165,6 +165,7 @@ public struct UiText {
     public let proAlreadyActive: String
     public let cantOpenPlay: String
     public let restorePurchases: String
+    public let havePromoCode: String
     public let checkingSubscriptions: String
     public let proActive: String
     public let planNotFound: String
@@ -220,6 +221,7 @@ public struct UiText {
         proAlreadyActive = s["proAlreadyActive"] ?? ""
         cantOpenPlay = s["cantOpenPlay"] ?? ""
         restorePurchases = s["restorePurchases"] ?? ""
+        havePromoCode = s["havePromoCode"] ?? ""
         checkingSubscriptions = s["checkingSubscriptions"] ?? ""
         proActive = s["proActive"] ?? ""
         planNotFound = s["planNotFound"] ?? ""

@@ -8,7 +8,7 @@ final class ProfileStore: ObservableObject {
     @Published private(set) var loading = false
 
     var link: String { "https://tbht.link/send/\(profile?.cleanSlug ?? "")" }
-    var isPremium: Bool { profile?.isPremium == true || LocalUserStore.isSubscriptionActive }
+    var isPremium: Bool { profile?.isPremium == true || LocalUserStore.isSubscriptionActive || StoreKitManager.shared.isProActive }
 
     func load() {
         guard let uid = SB.currentUserId else { return }

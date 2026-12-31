@@ -158,7 +158,7 @@ func gifDisplayUrls(_ url: String) -> [String] {
 
 // MARK: Previews
 
-enum PreviewKind { case text, photo, gif, voice }
+enum PreviewKind { case text, photo, gif, sticker, voice }
 
 func stripPreviewIcon(_ text: String?) -> String {
     (text ?? "").replacingOccurrences(of: #"^(?:📷|🎬|🔙|↪)️?\s*"#, with: "", options: .regularExpression)
@@ -169,6 +169,7 @@ func previewKind(_ text: String?) -> PreviewKind {
     switch stripPreviewIcon(text) {
     case "Photo": return .photo
     case "GIF": return .gif
+    case "Sticker": return .sticker
     case "Voice message": return .voice
     default: return .text
     }
@@ -176,6 +177,7 @@ func previewKind(_ text: String?) -> PreviewKind {
 
 func messagePreview(_ m: ChatMessageModel) -> String {
     if let c = m.content, !c.trimmingCharacters(in: .whitespaces).isEmpty { return c }
+    if m.sticker_id != nil { return "Sticker" }
     if !(m.image_url ?? "").isEmpty { return "Photo" }
     if !(m.gif_url ?? "").isEmpty { return "GIF" }
     if !(m.audio_path ?? "").isEmpty { return "Voice message" }

@@ -189,14 +189,24 @@ struct PreviewText: View {
             switch kind {
             case .photo: Image(systemName: "photo").font(.system(size: size))
             case .gif: Image(systemName: "sparkles.rectangle.stack").font(.system(size: size))
+            case .sticker: Image(systemName: "face.smiling").font(.system(size: size))
             case .voice: Image(systemName: "mic").font(.system(size: size))
             case .text: EmptyView()
             }
-            Text(kind == .photo ? L.texts.strings.photo : kind == .voice ? L.texts.chat.voiceMessage : stripPreviewIcon(text))
+            Text(label(kind))
                 .font(.outfit(size: size, weight: weight))
                 .lineLimit(lines)
         }
         .foregroundColor(color)
+    }
+
+    private func label(_ kind: PreviewKind) -> String {
+        switch kind {
+        case .photo: return L.texts.strings.photo
+        case .voice: return L.texts.chat.voiceMessage
+        case .sticker: return StickerText.current.sticker
+        case .gif, .text: return stripPreviewIcon(text)
+        }
     }
 }
 

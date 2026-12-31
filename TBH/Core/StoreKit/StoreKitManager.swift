@@ -39,7 +39,7 @@ public final class StoreKitManager: ObservableObject {
             for await result in Transaction.updates {
                 do {
                     let transaction = try self.checkVerified(result)
-                    await self.handle(transaction: transaction)
+                    await self.handle(result, transaction)
                     await transaction.finish()
                 } catch {
                     print("Transaction verification failed: \(error)")
@@ -71,7 +71,7 @@ public final class StoreKitManager: ObservableObject {
         switch result {
         case .success(let verification):
             let transaction = try checkVerified(verification)
-            await handle(transaction: transaction)
+            await handle(verification, transaction)
             await transaction.finish()
             return true
             
@@ -109,28 +109,36 @@ public final class StoreKitManager: ObservableObject {
                 if Self.allProductIDs.contains(transaction.productID) {
                     if transaction.revocationDate == nil {
                         hasActivePro = true
-                        await handle(transaction: transaction)
+                        await handle(result, transaction)
                         break
                     }
                 }
             }
         }
         
+        // Only the App Store state changes here. The cached profile keeps what the server says:
+        // Pro may also come from Android, the website or a promo code.
         self.isProActive = hasActivePro
-        LocalUserStore.isSubscriptionActive = hasActivePro
     }
     
-    private func handle(transaction: Transaction) async {
+    private func handle(_ result: VerificationResult<Transaction>, _ transaction: Transaction) async {
+        // An ended or refunded subscription also comes through here (Transaction.updates).
+        let ended = transaction.revocationDate != nil || (transaction.expirationDate.map { $0 <= Date() } ?? false)
+        guard Self.allProductIDs.contains(transaction.productID), !ended else { return }
         self.isProActive = true
         LocalUserStore.isSubscriptionActive = true
-        
-        if let userId = SB.currentUserId {
-            _ = await Backend.updateUserSubscription(
-                userId, active: true, provider: "apple_storekit_2",
-                productId: transaction.productID, reference: String(transaction.id))
+        if SB.currentUserId != nil {
+            _ = await Backend.verifyAppStoreTransaction(result.jwsRepresentation)
         }
     }
-    
+
+    // MARK: - Offer codes
+    /// Apple's own sheet for the offer codes created in App Store Connect. The purchase it leads to
+    /// arrives through `Transaction.updates`, like any other.
+    public func presentCodeRedemptionSheet() {
+        SKPaymentQueue.default().presentCodeRedemptionSheet()
+    }
+
     private nonisolated func checkVerified<T>(_ result: VerificationResult<T>) throws -> T {
         switch result {
         case .unverified(_, let error):

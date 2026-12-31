@@ -25,6 +25,7 @@ struct ChatCardLayout {
 
     static func bubbleText(_ m: ChatMessageModel) -> String {
         if let c = m.content?.trimmingCharacters(in: .whitespacesAndNewlines), !c.isEmpty, c.lowercased() != "[gif]" { return c }
+        if m.sticker_id != nil { return "Sticker" }
         if !(m.gif_url ?? "").isEmpty || m.content?.lowercased() == "[gif]" { return "GIF" }
         if !(m.image_url ?? "").isEmpty { return "Photo" }
         if !(m.audio_path ?? "").isEmpty { return "🎤" }

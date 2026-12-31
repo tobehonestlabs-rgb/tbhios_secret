@@ -68,6 +68,11 @@ struct TBHPlusSheet: View {
                     ShimmerUnlockButton(label: store.isProActive ? ui.proActive : t.unlock, loading: store.isPurchasing) { buy() }
                         .padding(.top, 16)
 
+                    Button(ui.havePromoCode) { Haptics.soft(); store.presentCodeRedemptionSheet() }
+                        .font(.outfit(size: 14, weight: .semiBold)).foregroundColor(.white.opacity(0.8))
+                        .frame(minHeight: 44)
+                        .padding(.top, 8)
+
                     HStack(spacing: 0) {
                         Button(ui.restorePurchases) { restore() }
                         Text("  ·  ").foregroundColor(.white.opacity(0.3))
@@ -76,12 +81,19 @@ struct TBHPlusSheet: View {
                         }
                     }
                     .font(.outfit(size: 12)).foregroundColor(.white.opacity(0.5))
-                    .padding(.top, 16).padding(.bottom, 30)
+                    .padding(.top, 4).padding(.bottom, 30)
                 }
                 .padding(.horizontal, 24)
             }
         }
         .preferredColorScheme(.dark)
+        // A redeemed code turns Pro on outside of buy(): close the sheet then too.
+        .onChange(of: store.isProActive) { active in
+            guard active, !store.isPurchasing else { return }
+            ProfileStore.shared.update { $0.active_subscription = true }
+            ToastCenter.shared.show(ui.welcomePro)
+            dismiss()
+        }
         .onAppear {
             withAnimation(.spring(response: 0.7, dampingFraction: 0.75).delay(0.05)) { appeared = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { showClose = true }

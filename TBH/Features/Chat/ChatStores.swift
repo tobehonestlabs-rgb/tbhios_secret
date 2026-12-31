@@ -350,8 +350,10 @@ final class ChatThreadStore: ObservableObject {
 
     // MARK: Sending
 
-    func draft(text: String? = nil, gifUrl: String? = nil, replyTo: ChatMessageModel? = nil) -> ChatMessageModel {
-        ChatMessageModel(conversation_id: conversationId, sender_id: userId, content: text, gif_url: gifUrl,
-                         reply_to_id: replyTo?.id, reply_to_content: replyTo.map(messagePreview))
+    func draft(text: String? = nil, gifUrl: String? = nil, replyTo: ChatMessageModel? = nil, stickerId: String? = nil) -> ChatMessageModel {
+        var message = ChatMessageModel(conversation_id: conversationId, sender_id: userId, content: text, gif_url: gifUrl,
+                                       reply_to_id: replyTo?.id, reply_to_content: replyTo.map(messagePreview))
+        message.sticker_id = stickerId
+        return message
     }
 }

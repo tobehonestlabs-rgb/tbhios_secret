@@ -14,6 +14,7 @@ struct ChatComposer: View {
     /// What was being typed before an edit; it comes back afterwards.
     @State private var draft: String?
     @State private var gifsOpen = false
+    @State private var stickersOpen = false
     @FocusState private var focused: Bool
     @State private var focus15 = false
     @State private var sendBump = false
@@ -56,7 +57,7 @@ struct ChatComposer: View {
                             Button {
                                 Haptics.tap()
                                 if !gifsOpen { setFocus(false) }
-                                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { gifsOpen.toggle() }
+                                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { stickersOpen = false; gifsOpen.toggle() }
                             } label: {
                                 Text("GIF").font(.outfit(size: 11, weight: .bold))
                                     .foregroundColor(gifsOpen ? c.onPrimaryButton : c.textSecondary)
@@ -65,13 +66,25 @@ struct ChatComposer: View {
                             }
                             .buttonStyle(PressableStyle(scale: 0.9))
                         }
+                        if editing == nil {
+                            Button {
+                                Haptics.tap()
+                                if !stickersOpen { setFocus(false) }
+                                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { gifsOpen = false; stickersOpen.toggle() }
+                            } label: {
+                                Image(systemName: stickersOpen ? "face.smiling.fill" : "face.smiling").font(.system(size: 19))
+                                    .foregroundColor(stickersOpen ? c.primaryButton : c.textTertiary).frame(width: 36, height: 44)
+                            }
+                            .buttonStyle(PressableStyle(scale: 0.9))
+                            .accessibilityLabel(StickerText.current.myStickers)
+                        }
                         field
                     }
                     .padding(.horizontal, 4)
                     .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(c.mist))
 
                     if canRecordVoice && !canSend && editing == nil {
-                        MicButton(recorder: voice) { setFocus(false); gifsOpen = false }
+                        MicButton(recorder: voice) { setFocus(false); gifsOpen = false; stickersOpen = false }
                     } else {
                         Button {
                             guard canSend else { return }
@@ -118,18 +131,26 @@ struct ChatComposer: View {
                 }, onClose: { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { gifsOpen = false } })
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if stickersOpen {
+                StickerPicker(onSelect: { sticker in
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { stickersOpen = false }
+                    ChatOutbox.shared.send(store.draft(gifUrl: sticker.url, replyTo: replyTo, stickerId: sticker.id))
+                    clearReply()
+                }, onClose: { withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { stickersOpen = false } })
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .background(c.background)
         .animation(.spring(response: 0.35, dampingFraction: 0.86), value: replyTo?.id)
         .animation(.spring(response: 0.35, dampingFraction: 0.86), value: voice.phase)
-        .onChange(of: focused) { if $0 { withAnimation { gifsOpen = false } } }
-        .onChange(of: focus15) { if $0 { withAnimation { gifsOpen = false } } }
+        .onChange(of: focused) { if $0 { withAnimation { gifsOpen = false; stickersOpen = false } } }
+        .onChange(of: focus15) { if $0 { withAnimation { gifsOpen = false; stickersOpen = false } } }
         .animation(.spring(response: 0.35, dampingFraction: 0.86), value: editing?.id)
         .onChange(of: editing?.id) { id in
             if id != nil {
                 if draft == nil { draft = input }
                 input = editing?.content ?? ""
-                gifsOpen = false
+                gifsOpen = false; stickersOpen = false
                 setFocus(true)
             } else {
                 input = draft ?? input
